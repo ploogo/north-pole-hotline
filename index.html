@@ -116,10 +116,6 @@ h1{font-family:Grandstander,"DM Sans",sans-serif;font-weight:900;font-size:clamp
 @keyframes buzz{0%{transform:rotate(-4deg) scale(1)}100%{transform:rotate(4deg) scale(1.04)}}
 .callLabel{font:900 32px/1.1 Grandstander,"DM Sans",sans-serif;margin:34px 0 4px;color:var(--ink)}
 .hint{color:var(--soft);font-size:15px;margin:0;max-width:34ch;text-wrap:balance}
-.calls{display:inline-flex;align-items:center;gap:8px;margin:16px 0 0;padding:6px 16px 6px 12px;min-height:40px;border:2px solid var(--line);border-radius:999px;background:var(--card);font-size:15px;color:var(--ink)}
-.calls svg{width:20px;height:20px;flex:none;color:var(--red)}
-.calls b{font:900 18px/1 Grandstander,"DM Sans",sans-serif;letter-spacing:.02em}
-.calls.low b{color:var(--red2)}
 .foot{margin-top:26px;display:flex;flex-direction:column;align-items:center;gap:10px}
 .grown{background:var(--card);border:2px solid var(--line);color:var(--ink);font:700 15px "DM Sans",sans-serif;padding:10px 22px;border-radius:999px;min-height:44px;cursor:pointer}
 .grown:active{transform:translateY(2px)}
@@ -273,7 +269,6 @@ textarea{min-height:92px;resize:vertical}
   <div class="controls">
   <p class="callLabel" id="callLabel" aria-live="polite">Tap to call Santa</p>
   <p class="hint" id="hint">Grown-ups, allow the microphone the first time it asks.</p>
-  <p class="calls" id="calls"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="#2a2420" stroke-width="1.4" stroke-linejoin="round" d="M6.6 10.8a15.2 15.2 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg><b id="callsN">20/20</b><span id="callsT">calls left today</span></p>
 
   <div class="foot">
   <div class="footRow"><button class="grown" id="grownBtn" type="button">Grown-ups only</button><button class="skyBtn" id="skyBtn" type="button" aria-label="Switch to night"><svg class="moonIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3a9 9 0 1 0 6 13A7.5 7.5 0 0 1 15 3z" fill="#e5533f" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.6" fill="#f0624d" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
@@ -585,26 +580,6 @@ snow.innerHTML = Array.from({length: 22}, () => {
   return '<i style="left:' + (Math.random() * 100).toFixed(1) + '%;font-size:' + s + 'px;opacity:' + (0.3 + Math.random() * 0.35).toFixed(2) + ';animation-duration:' + (9 + Math.random() * 10).toFixed(1) + 's;animation-delay:-' + (Math.random() * 18).toFixed(1) + 's">' + (Math.random() < .5 ? '\u2726' : '\u2022') + '</i>';
 }).join('');
 
-/* calls left today. ElevenLabs caps the agent at 20 calls a day, but the page has
-   no server to ask, so this counts calls started on this phone since local midnight. */
-const LIMIT = 20, CKEY = 'northPoleCalls';
-function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
-function callsUsed() {
-  try { const c = JSON.parse(localStorage.getItem(CKEY) || 'null'); return c && c.day === today() ? Math.max(0, c.used | 0) : 0; }
-  catch (e) { return 0; }
-}
-function countCall() {
-  try { localStorage.setItem(CKEY, JSON.stringify({day: today(), used: callsUsed() + 1})); } catch (e) {}
-  renderCalls();
-}
-function renderCalls() {
-  const left = Math.max(0, LIMIT - callsUsed());
-  $('callsN').textContent = left + '/' + LIMIT;
-  $('callsT').textContent = left ? 'calls left today' : 'calls left. Santa is resting until tomorrow.';
-  $('calls').classList.toggle('low', left <= 3);
-}
-document.addEventListener('visibilitychange', () => { if (!document.hidden) renderCalls(); });
-
 /* day and night */
 const SKY_KEY = 'northPoleSky';
 function paintSky() {
@@ -687,7 +662,7 @@ async function startCall() {
       // ("domain is not authorized") even from the allowlisted site
       connectionType: 'websocket',
       dynamicVariables: vars(),
-      onConnect: () => { countCall(); setCall('listening'); },
+      onConnect: () => setCall('listening'),
       onModeChange: ({mode}) => setCall(mode === 'speaking' ? 'speaking' : 'listening'),
       onDisconnect: () => {
         calling = false; convo = null; setCall('idle');
@@ -699,16 +674,13 @@ async function startCall() {
     calling = false; convo = null; setCall('idle');
     $('hint').textContent = (e && e.name === 'NotAllowedError')
       ? 'Santa needs the microphone. Allow it in your browser settings and try again.'
-      : callsUsed() >= LIMIT
-        ? "Santa's done with calls for today. Try again tomorrow!"
-        : "Santa's line is busy right now. Try again in a little bit.";
+      : "Santa's line is busy right now. Try again in a little bit.";
   }
 }
 $('call').addEventListener('click', startCall);
 window.addEventListener('pagehide', () => { try { convo?.endSession(); } catch (e) {} });
 
 renderKid();
-renderCalls();
 checkIncoming();
 }
 </script>
