@@ -683,7 +683,9 @@ async function startCall() {
     probe.getTracks().forEach(t => t.stop());
     convo = await SDK.Conversation.startSession({
       agentId: AGENT,
-      connectionType: 'webrtc',
+      // websocket, not webrtc: with webrtc, ElevenLabs refuses origin-locked agents
+      // ("domain is not authorized") even from the allowlisted site
+      connectionType: 'websocket',
       dynamicVariables: vars(),
       onConnect: () => { countCall(); setCall('listening'); },
       onModeChange: ({mode}) => setCall(mode === 'speaking' ? 'speaking' : 'listening'),
